@@ -1,0 +1,749 @@
+<!-- Versión de código número 11 -->
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Inventario — Industrias Xavi</title>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
+  <style>
+    :root {
+      --navy: #16325b;
+      --teal: #1797a6;
+      --bg: #f4f2ed;
+      --card: #ffffff;
+      --text: #141c24;
+      --muted: #5a6775;
+      --border: #c9d3df;
+      --green: #1e5b3a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      background: var(--navy);
+      color: #fff;
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .logo-x {
+      width: 42px; height: 42px; border-radius: 50%;
+      background: var(--teal); color: #fff;
+      display: grid; place-items: center;
+      font-weight: 800; font-size: 22px; flex: 0 0 auto;
+    }
+    header h1 { margin: 0; font-size: 1.2rem; font-weight: 700; }
+    .wrap { max-width: 520px; margin: 18px auto; padding: 0 14px 36px; }
+    .card {
+      background: var(--card);
+      border-radius: 22px;
+      padding: 20px;
+      box-shadow: 0 10px 28px rgba(15, 29, 48, 0.08);
+    }
+    .card-title {
+      margin: 0 0 16px;
+      font-size: 1.4rem;
+      font-weight: 800;
+      color: var(--navy);
+      text-align: center;
+    }
+    label { display: block; font-size: 0.85rem; font-weight: 700; color: var(--muted); margin: 12px 0 5px; }
+    input, select {
+      width: 100%; padding: 12px 14px; border-radius: 14px;
+      border: 1.5px solid var(--navy); font-size: 1rem; background: #fff;
+    }
+    .sku-row { display: flex; gap: 8px; align-items: center; }
+    .btn-scan {
+      border: 1.5px solid var(--navy); background: #eef4fa; color: var(--navy);
+      border-radius: 14px; padding: 12px 14px; font-weight: 700; cursor: pointer;
+      white-space: nowrap;
+    }
+    .ocr-box {
+      margin-top: 10px;
+      border: 1.5px solid var(--navy);
+      border-radius: 14px;
+      overflow: hidden;
+      background: #0d1520;
+    }
+    .ocr-box video {
+      width: 100%;
+      max-height: 240px;
+      object-fit: cover;
+      display: block;
+    }
+    .ocr-actions {
+      display: flex;
+      gap: 8px;
+      padding: 8px;
+      background: #eef4fa;
+    }
+    .ocr-actions button {
+      flex: 1;
+      border: 1px solid var(--navy);
+      background: #fff;
+      color: var(--navy);
+      border-radius: 10px;
+      padding: 9px 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .ocr-actions .btn-capture {
+      background: var(--navy);
+      color: #fff;
+    }
+    details.fallback {
+      margin-top: 16px;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 10px 14px;
+      background: #faf9f6;
+    }
+    details.fallback summary {
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.92rem;
+      color: var(--navy);
+      list-style: none;
+    }
+    details.fallback summary::-webkit-details-marker { display: none; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .qty-box {
+      display: grid; grid-template-columns: 72px 1fr 72px;
+      align-items: center; gap: 10px; margin: 18px 0; text-align: center;
+    }
+    .qty-btn {
+      border: 1.5px solid var(--border); background: #fff; color: var(--text);
+      border-radius: 14px; padding: 12px; font-size: 1.15rem; font-weight: 700; cursor: pointer;
+    }
+    .qty-input {
+      text-align: center;
+      font-size: 1.35rem;
+      font-weight: 800;
+      padding: 10px;
+    }
+    .btn-in {
+      width: 100%;
+      border: none; border-radius: 16px; padding: 16px 14px;
+      color: #fff; font-weight: 800; font-size: 1.1rem; cursor: pointer;
+      background: var(--green);
+    }
+    .btn-fix {
+      width: 100%;
+      margin-top: 10px;
+      border: 1.5px solid var(--navy);
+      border-radius: 16px;
+      padding: 13px 14px;
+      color: var(--navy);
+      background: #eef4fa;
+      font-weight: 800;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+    .fix-panel {
+      margin-top: 12px;
+      padding: 14px;
+      border-radius: 16px;
+      background: #faf9f6;
+      border: 1.5px solid var(--navy);
+    }
+    .fix-meta {
+      font-size: 0.9rem;
+      color: var(--text);
+      margin-bottom: 10px;
+    }
+    .fix-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .btn-save-fix {
+      flex: 1;
+      border: none;
+      border-radius: 12px;
+      padding: 12px;
+      background: var(--navy);
+      color: #fff;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .btn-cancel-fix {
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      background: #fff;
+      color: var(--muted);
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .status {
+      margin-top: 14px;
+      padding: 14px;
+      border-radius: 16px;
+      background: #faf9f6;
+      border: 1.5px solid var(--border);
+      font-size: 0.95rem;
+    }
+    .status:empty { display: none; }
+    .resumen-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .resumen-item {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+    .resumen-lbl {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+    .resumen-val {
+      display: block;
+      margin-top: 2px;
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--navy);
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo-x">X</div>
+    <h1>Industrias Xavi</h1>
+  </header>
+
+  <main class="wrap">
+    <section class="card">
+      <h2 class="card-title">Inventario</h2>
+
+      <div class="sku-row">
+        <input id="skuInput" maxlength="5" placeholder="Ingresar texto manualmente" style="text-transform:uppercase" autocomplete="off" />
+        <button class="btn-scan" id="btnScan" type="button">Escanear código</button>
+      </div>
+
+      <div class="ocr-box hidden" id="ocrBox">
+        <video id="ocrVideo" playsinline muted autoplay></video>
+        <div class="ocr-actions">
+          <button class="btn-capture" id="btnCapture" type="button">Capturar texto</button>
+          <button id="btnStopCam" type="button">Cerrar cámara</button>
+        </div>
+      </div>
+      <input id="filePhoto" type="file" accept="image/*" capture="environment" class="hidden" />
+
+      <details class="fallback" id="fallbackBox">
+        <summary>Agregar prenda por nombre y color</summary>
+
+        <label for="selModelo">Nombre de prenda</label>
+        <select id="selModelo"></select>
+
+        <div class="grid-2">
+          <div>
+            <label for="selTalla">Talla</label>
+            <select id="selTalla">
+              <option value="M" selected>M</option>
+              <option value="L">L</option>
+            </select>
+          </div>
+          <div>
+            <label for="selColor">Color</label>
+            <select id="selColor"></select>
+          </div>
+        </div>
+      </details>
+
+      <label for="qtyInput">Cantidad</label>
+      <div class="qty-box">
+        <button class="qty-btn" id="btnMinus" type="button">-1</button>
+        <input class="qty-input" id="qtyInput" type="number" min="1" step="1" value="1" inputmode="numeric" />
+        <button class="qty-btn" id="btnPlus" type="button">+1</button>
+      </div>
+
+      <button class="btn-in" id="btnEntrada" type="button">Agregar a inventario</button>
+      <button class="btn-fix" id="btnCorregir" type="button">Corregir inventario</button>
+
+      <div class="fix-panel hidden" id="fixPanel">
+        <div class="fix-meta" id="fixMeta"></div>
+        <label for="fixStockInput">Cantidad real disponible</label>
+        <input id="fixStockInput" type="number" min="0" step="1" inputmode="numeric" />
+        <div class="fix-actions">
+          <button class="btn-save-fix" id="btnGuardarCorreccion" type="button">Guardar corrección</button>
+          <button class="btn-cancel-fix" id="btnCancelarCorreccion" type="button">Cancelar</button>
+        </div>
+      </div>
+
+      <div class="status" id="statusBox"></div>
+    </section>
+  </main>
+
+  <script>
+    const API_URL = "https://script.google.com/macros/s/AKfycbxv08pB33A9geeTzbIiUK4SEJYjgMaiUwgROGuRhtPjJ72C56_s-nUNZsiu2PpTVZi1/exec";
+
+    const PALETA_BASE = [
+      { codigo: "01", nombre: "Rustic Brown" },
+      { codigo: "02", nombre: "Marrón" },
+      { codigo: "03", nombre: "Topo" },
+      { codigo: "04", nombre: "Camello" },
+      { codigo: "05", nombre: "Nómade" },
+      { codigo: "06", nombre: "Beige" },
+      { codigo: "07", nombre: "Amarillo Mantequilla" },
+      { codigo: "08", nombre: "Vino" },
+      { codigo: "09", nombre: "Rojo" },
+      { codigo: "10", nombre: "Palo Rosa New" },
+      { codigo: "11", nombre: "Natural" },
+      { codigo: "12", nombre: "Melón" },
+      { codigo: "13", nombre: "Amarillo Brasil" },
+      { codigo: "14", nombre: "Aceituna" },
+      { codigo: "15", nombre: "Morado" },
+      { codigo: "16", nombre: "Barney" },
+      { codigo: "17", nombre: "Malva Fuerte" },
+      { codigo: "18", nombre: "Lila Fuerte" },
+      { codigo: "19", nombre: "Rosado BB" },
+      { codigo: "20", nombre: "Malva BB" },
+      { codigo: "21", nombre: "Champán" },
+      { codigo: "22", nombre: "Azul Noche" },
+      { codigo: "23", nombre: "Azul Marino" },
+      { codigo: "24", nombre: "Oscurito XXX" },
+      { codigo: "25", nombre: "Colegial" },
+      { codigo: "26", nombre: "Jaspeado" },
+      { codigo: "27", nombre: "Melange" },
+      { codigo: "28", nombre: "Acero" },
+      { codigo: "29", nombre: "Azulino" },
+      { codigo: "30", nombre: "Cobalto" },
+      { codigo: "31", nombre: "Turquesa Fuerte" },
+      { codigo: "32", nombre: "Riviera" },
+      { codigo: "33", nombre: "Cielo" },
+      { codigo: "34", nombre: "Plomo Plata" },
+      { codigo: "35", nombre: "Verde Petróleo" },
+      { codigo: "36", nombre: "Verde Perico" },
+      { codigo: "37", nombre: "Verde Militar" },
+      { codigo: "38", nombre: "Verde Olivo (sin etiqueta)" },
+      { codigo: "39", nombre: "Turquesa BB" },
+      { codigo: "40", nombre: "Blanco" },
+      { codigo: "41", nombre: "Negro" },
+      { codigo: "42", nombre: "Mandarina (Neón)" },
+      { codigo: "43", nombre: "Fucsia Primavera (Neón)" },
+      { codigo: "44", nombre: "Chicle (Neón)" },
+      { codigo: "45", nombre: "Verde Neón" },
+      { codigo: "46", nombre: "Amarillo Neón" }
+    ];
+
+    const MODELOS_BASE = [{ Codigo_Corto: "TL", Modelo: "TOP LARA" }];
+
+    let catalogo = { modelos: MODELOS_BASE, colores: [], stock: [] };
+    let codigoPorNombreColor = new Map();
+    let nombrePorCodigoColor = new Map();
+    let nombrePorCodigoModelo = new Map([["TL", "TOP LARA"]]);
+    let mediaStream = null;
+    let usandoSelector = false;
+    let borradoAlEscribir = false;
+    let ultimoResumen = null;
+
+    const $ = (id) => document.getElementById(id);
+
+    function normalizarNombre(str) {
+      return String(str || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .trim()
+        .toLowerCase();
+    }
+
+    function registrarCodigoColor(nombre, codigo) {
+      const codLimpio = String(codigo || "").trim().toUpperCase();
+      const nomLimpio = String(nombre || "").trim();
+      if (!codLimpio || !nomLimpio) return;
+
+      codigoPorNombreColor.set(normalizarNombre(nomLimpio), codLimpio);
+      nombrePorCodigoColor.set(codLimpio, nomLimpio);
+
+      if (/^\d+$/.test(codLimpio)) {
+        const sinCeros = codLimpio.replace(/^0+/, "") || "0";
+        const dosDigitos = codLimpio.padStart(2, "0");
+        nombrePorCodigoColor.set(sinCeros, nomLimpio);
+        nombrePorCodigoColor.set(dosDigitos, nomLimpio);
+      }
+    }
+
+    function buscarNombreColorPorCodigo(codigo) {
+      const cod = String(codigo || "").trim().toUpperCase();
+      if (!cod) return "";
+      if (nombrePorCodigoColor.has(cod)) return nombrePorCodigoColor.get(cod);
+      if (/^\d+$/.test(cod)) {
+        const dosDigitos = cod.padStart(2, "0");
+        const sinCeros = cod.replace(/^0+/, "") || "0";
+        return nombrePorCodigoColor.get(dosDigitos) || nombrePorCodigoColor.get(sinCeros) || "";
+      }
+      return "";
+    }
+
+    function construirIndices(listaModelos, listaColores) {
+      codigoPorNombreColor = new Map();
+      nombrePorCodigoColor = new Map();
+      nombrePorCodigoModelo = new Map([["TL", "TOP LARA"]]);
+
+      for (const c of PALETA_BASE) registrarCodigoColor(c.nombre, c.codigo);
+
+      for (const m of listaModelos || []) {
+        const cod = String(m.Codigo_Corto ?? m.Codigo ?? m.ID_Mod ?? "").trim().toUpperCase();
+        const nom = String(m.Modelo ?? m.Nombre ?? "").trim();
+        if (cod && nom) nombrePorCodigoModelo.set(cod, nom);
+      }
+
+      for (const c of listaColores || []) {
+        const nombre = String(c.Nombre_Color ?? c.Color ?? c.Nombre ?? c.nombre ?? "").trim();
+        const rawCod = String(c.Codigo_Color ?? c.Codigo_Corto ?? c.Codigo ?? c.ID_Col ?? c.codigo ?? "").trim();
+        registrarCodigoColor(nombre, rawCod);
+      }
+    }
+
+    function getCantidad() {
+      const n = parseInt($("qtyInput").value, 10);
+      return Number.isFinite(n) && n >= 1 ? n : 1;
+    }
+
+    function setCantidad(v) {
+      $("qtyInput").value = Math.max(1, parseInt(v, 10) || 1);
+    }
+
+    $("btnMinus").onclick = () => setCantidad(getCantidad() - 1);
+    $("btnPlus").onclick  = () => setCantidad(getCantidad() + 1);
+    $("qtyInput").onchange = () => setCantidad($("qtyInput").value);
+
+    $("skuInput").addEventListener("focus", () => {
+      borradoAlEscribir = false;
+      if ($("skuInput").value.trim() !== "") {
+        $("skuInput").value = "";
+        borradoAlEscribir = true;
+      }
+    });
+
+    $("skuInput").addEventListener("input", () => {
+      usandoSelector = false;
+      const raw = $("skuInput").value;
+      if (!borradoAlEscribir && raw.length > 1) {
+        $("skuInput").value = raw.slice(-1).toUpperCase();
+        borradoAlEscribir = true;
+      }
+      const sku = $("skuInput").value.trim().toUpperCase();
+      if (sku.length === 5) mostrarResumenSku(sku);
+    });
+
+    async function cargarCatalogo() {
+      poblarSelectores();
+      try {
+        const res = await fetch(API_URL);
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || "Error al leer");
+        catalogo = {
+          modelos: (data.modelos && data.modelos.length) ? data.modelos : MODELOS_BASE,
+          colores: data.colores || [],
+          stock: data.stock || []
+        };
+        poblarSelectores();
+
+        const skuActual = $("skuInput").value.trim().toUpperCase();
+        if (skuActual.length === 5 && !usandoSelector) mostrarResumenSku(skuActual);
+      } catch (e) {}
+    }
+
+    function poblarSelectores() {
+      const modelos = [...catalogo.modelos];
+      modelos.sort((a, b) => {
+        const aLara = String(a.Modelo || "").toLowerCase().includes("top lara") ? -1 : 0;
+        const bLara = String(b.Modelo || "").toLowerCase().includes("top lara") ? -1 : 0;
+        return aLara - bLara;
+      });
+
+      $("selModelo").innerHTML = modelos
+        .filter(m => m.Modelo)
+        .map(m => {
+          const cod = String(m.Codigo_Corto || "TL").trim().toUpperCase();
+          const nombre = String(m.Modelo).trim();
+          return `<option value="${cod}">${nombre}</option>`;
+        }).join("");
+
+      construirIndices(catalogo.modelos, catalogo.colores);
+
+      const nombresUnicos = [];
+      const vistos = new Set();
+      for (const c of PALETA_BASE) {
+        const key = normalizarNombre(c.nombre);
+        if (!vistos.has(key)) { vistos.add(key); nombresUnicos.push(c.nombre); }
+      }
+      for (const c of catalogo.colores) {
+        const nombre = String(c.Nombre_Color ?? c.Color ?? c.Nombre ?? c.nombre ?? "").trim();
+        const key = normalizarNombre(nombre);
+        if (nombre && !vistos.has(key)) { vistos.add(key); nombresUnicos.push(nombre); }
+      }
+
+      $("selColor").innerHTML = nombresUnicos
+        .map(nombre => `<option value="${nombre.replace(/"/g, "&quot;")}">${nombre}</option>`)
+        .join("");
+    }
+
+    function skuDesdeSelector() {
+      const mod = ($("selModelo").value || "TL").toUpperCase();
+      const nombreColor = $("selColor").value || "";
+      const codRemoto = codigoPorNombreColor.get(normalizarNombre(nombreColor)) || "";
+      const tal = ($("selTalla").value || "M").toUpperCase();
+      if (!codRemoto) return "";
+      const colFormateado = /^\d+$/.test(codRemoto) ? codRemoto.padStart(2, "0") : codRemoto;
+      return (mod + colFormateado + tal).slice(0, 5);
+    }
+
+    function sincronizarDesdeSelector() {
+      usandoSelector = true;
+      borradoAlEscribir = true;
+      const sku = skuDesdeSelector();
+      $("skuInput").value = sku;
+      if (sku.length === 5) mostrarResumenSku(sku);
+    }
+
+    $("selModelo").onchange = sincronizarDesdeSelector;
+    $("selTalla").onchange = sincronizarDesdeSelector;
+    $("selColor").onchange = sincronizarDesdeSelector;
+
+    function extraerSkuDeTexto(texto) {
+      const limpio = String(texto || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+      const match = limpio.match(/[A-Z]{2}[0-9]{2}[A-Z]/);
+      return match ? match[0] : limpio.slice(0, 5);
+    }
+
+    function detenerCamara() {
+      if (mediaStream) {
+        mediaStream.getTracks().forEach(t => t.stop());
+        mediaStream = null;
+      }
+      $("ocrBox").classList.add("hidden");
+    }
+
+    async function leerOcrDeImagen(origen) {
+      if (!window.Tesseract) return;
+      try {
+        const { data } = await Tesseract.recognize(origen, "eng", {
+          tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+        });
+        const sku = extraerSkuDeTexto(data.text);
+        if (sku.length >= 4) {
+          usandoSelector = false;
+          borradoAlEscribir = true;
+          $("skuInput").value = sku.slice(0, 5);
+          mostrarResumenSku(sku.slice(0, 5));
+        }
+      } catch (e) {
+        $("statusBox").textContent = e.message;
+      }
+    }
+
+    $("btnScan").onclick = async () => {
+      if (mediaStream) { detenerCamara(); return; }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        $("filePhoto").click();
+        return;
+      }
+      try {
+        mediaStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" } },
+          audio: false
+        });
+        $("ocrVideo").srcObject = mediaStream;
+        $("ocrBox").classList.remove("hidden");
+      } catch (e) {
+        $("filePhoto").click();
+      }
+    };
+
+    $("btnCapture").onclick = async () => {
+      const video = $("ocrVideo");
+      if (!video.videoWidth || !video.videoHeight) return;
+      const canvas = document.createElement("canvas");
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      canvas.getContext("2d").drawImage(video, 0, 0);
+      detenerCamara();
+      await leerOcrDeImagen(canvas);
+    };
+
+    $("btnStopCam").onclick = detenerCamara;
+
+    $("filePhoto").onchange = async (ev) => {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      await leerOcrDeImagen(file);
+      ev.target.value = "";
+    };
+
+    function renderResumen(info) {
+      ultimoResumen = info;
+      $("statusBox").innerHTML = `
+        <div class="resumen-grid">
+          <div class="resumen-item"><span class="resumen-lbl">Modelo</span><span class="resumen-val">${info.modelo || "—"}</span></div>
+          <div class="resumen-item"><span class="resumen-lbl">Talla</span><span class="resumen-val">${info.talla || "M"}</span></div>
+          <div class="resumen-item"><span class="resumen-lbl">Color</span><span class="resumen-val">${info.color || "—"}</span></div>
+          <div class="resumen-item"><span class="resumen-lbl">Disponibles</span><span class="resumen-val">${info.disponible ?? "—"}</span></div>
+        </div>
+      `;
+    }
+
+    function obtenerContextoActual() {
+      const escrito = $("skuInput").value.trim().toUpperCase();
+      const modeloCodigo = ($("selModelo").value || "TL").toUpperCase();
+      const modeloNombre = $("selModelo").selectedOptions[0]?.textContent || nombrePorCodigoModelo.get(modeloCodigo) || modeloCodigo;
+      const talla = ($("selTalla").value || "M").toUpperCase();
+      const colorNombre = $("selColor").value || "";
+      const codigoColor = codigoPorNombreColor.get(normalizarNombre(colorNombre)) || "";
+      const sku = escrito.length === 5 ? escrito : (usandoSelector ? skuDesdeSelector() : "");
+
+      const modCod = sku.length === 5 ? sku.slice(0, 2) : modeloCodigo;
+      const colCod = sku.length === 5 ? sku.slice(2, 4) : codigoColor;
+      const tallaFinal = sku.length === 5 ? sku.slice(4, 5) : talla;
+
+      const found = catalogo.stock.find(r => {
+        const rowSku = String(r.SKU || "").trim().toUpperCase();
+        if (sku && rowSku === sku) return true;
+        const rMod = String(r.Codigo_Modelo || "").trim().toUpperCase();
+        const rCol = String(r.Codigo_Color || "").trim().padStart(2, "0");
+        const rTal = String(r.Talla || "M").trim().toUpperCase();
+        return rMod === modCod && rCol === String(colCod).padStart(2, "0") && rTal === tallaFinal;
+      });
+
+      const modelo = found?.Modelo || nombrePorCodigoModelo.get(modCod) || modeloNombre;
+      const color = found?.Color || buscarNombreColorPorCodigo(colCod) || (usandoSelector ? colorNombre : "—");
+      const disponible = found?.Stock_Actual ?? found?.Disponible ?? ultimoResumen?.disponible ?? 0;
+
+      return {
+        sku: sku || (modCod + String(colCod).padStart(2, "0") + tallaFinal),
+        modeloCodigo: modCod,
+        codigoColor: String(colCod).padStart(2, "0"),
+        modelo,
+        color,
+        talla: tallaFinal,
+        disponible
+      };
+    }
+
+    function mostrarResumenSku(sku) {
+      const ctx = obtenerContextoActual();
+      if (sku) ctx.sku = sku;
+      renderResumen(ctx);
+    }
+
+    $("btnCorregir").onclick = () => {
+      const ctx = obtenerContextoActual();
+      renderResumen(ctx);
+      $("fixMeta").innerHTML = `<strong>${ctx.modelo}</strong> · Talla <strong>${ctx.talla}</strong> · Color <strong>${ctx.color}</strong> · Actual: <strong>${ctx.disponible}</strong>`;
+      $("fixStockInput").value = Number.isFinite(Number(ctx.disponible)) ? Number(ctx.disponible) : 0;
+      $("fixPanel").classList.remove("hidden");
+      $("fixStockInput").focus();
+    };
+
+    $("btnCancelarCorreccion").onclick = () => $("fixPanel").classList.add("hidden");
+
+    $("btnGuardarCorreccion").onclick = async () => {
+      const ctx = obtenerContextoActual();
+      const stockNuevo = Math.max(0, parseInt($("fixStockInput").value, 10) || 0);
+
+      try {
+        const res = await fetch(API_URL, {
+          method: "POST",
+          body: JSON.stringify({
+            sku: ctx.sku,
+            modeloCodigo: ctx.modeloCodigo,
+            talla: ctx.talla,
+            colorNombre: ctx.color,
+            codigoColor: ctx.codigoColor,
+            tipo: "AJUSTE_INV",
+            stockNuevo,
+            cantidad: stockNuevo,
+            nota: "CORRECCION_WEB"
+          })
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || "Error al corregir");
+
+        const disponibleFinal = data.stockActual ?? stockNuevo;
+        renderResumen({
+          modelo: data.modelo || ctx.modelo,
+          talla: data.talla || ctx.talla,
+          color: data.color || ctx.color,
+          disponible: disponibleFinal
+        });
+        $("fixPanel").classList.add("hidden");
+        await cargarCatalogo();
+      } catch (e) {
+        $("statusBox").textContent = e.message;
+      }
+    };
+
+    async function registrarEntrada() {
+      const escrito = $("skuInput").value.trim().toUpperCase();
+      const modeloCodigo = ($("selModelo").value || "TL").toUpperCase();
+      const modeloNombre = $("selModelo").selectedOptions[0]?.textContent || nombrePorCodigoModelo.get(modeloCodigo) || modeloCodigo;
+      const talla = ($("selTalla").value || "M").toUpperCase();
+      const colorNombre = $("selColor").value || "";
+      const codigoColor = codigoPorNombreColor.get(normalizarNombre(colorNombre)) || "";
+      const sku = escrito.length === 5 ? escrito : (usandoSelector ? skuDesdeSelector() : "");
+      const cantidad = getCantidad();
+
+      const puedeEnviarPorNombre = !sku && usandoSelector && colorNombre;
+      if (sku.length !== 5 && !puedeEnviarPorNombre) return;
+
+      try {
+        const res = await fetch(API_URL, {
+          method: "POST",
+          body: JSON.stringify({
+            sku,
+            modeloCodigo,
+            talla,
+            colorNombre,
+            codigoColor,
+            tipo: "ENTRADA_PROD",
+            cantidad,
+            nota: "INVENTARIO_WEB"
+          })
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || "Error al guardar");
+
+        const skuFinal = String(data.sku || sku || "").toUpperCase();
+        const colCodFinal = skuFinal.length === 5 ? skuFinal.slice(2, 4) : "";
+        const modeloFinal = data.modelo || nombrePorCodigoModelo.get(skuFinal.slice(0, 2)) || modeloNombre;
+        const tallaFinal = data.talla || (skuFinal.length === 5 ? skuFinal.slice(4, 5) : talla) || "M";
+        const colorFinal = data.color || (usandoSelector ? colorNombre : (buscarNombreColorPorCodigo(colCodFinal) || "—"));
+        const disponible = data.stockActual ?? data.disponible ?? "—";
+
+        renderResumen({
+          modelo: modeloFinal,
+          talla: tallaFinal,
+          color: colorFinal,
+          disponible
+        });
+
+        setCantidad(1);
+        await cargarCatalogo();
+      } catch (e) {
+        $("statusBox").textContent = e.message;
+      }
+    }
+
+    $("btnEntrada").onclick = registrarEntrada;
+
+    cargarCatalogo();
+  </script>
+</body>
+</html>
