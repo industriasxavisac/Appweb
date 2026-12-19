@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Inventario — Industrias Xavi S.A.</title>
+  <script src="https://unpkg.com/html5-qrcode" defer></script>
+  <style>
+    :root {
+      --navy: #16325b;
+      --teal: #1797a6;
+      --bg: #f4f2ed;
+      --card: #ffffff;
+      --text: #141c24;
+      --muted: #5a6775;
+      --border: #c9d3df;
+      --green: #1e5b3a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      background: var(--navy);
+      color: #fff;
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .logo-x {
+      width: 42px; height: 42px; border-radius: 50%;
+      background: var(--teal); color: #fff;
+      display: grid; place-items: center;
+      font-weight: 800; font-size: 22px; flex: 0 0 auto;
+    }
+    header h1 { margin: 0; font-size: 1.15rem; font-weight: 700; }
+    .wrap { max-width: 520px; margin: 18px auto; padding: 0 14px 36px; }
+    .card {
+      background: var(--card);
+      border-radius: 22px;
+      padding: 20px;
+      box-shadow: 0 10px 28px rgba(15, 29, 48, 0.08);
+    }
+    label { display: block; font-size: 0.85rem; font-weight: 700; color: var(--muted); margin: 12px 0 5px; }
+    input, select {
+      width: 100%; padding: 12px 14px; border-radius: 14px;
+      border: 1.5px solid var(--navy); font-size: 1rem; background: #fff;
+    }
+    .sku-row { display: flex; gap: 8px; align-items: center; }
+    .btn-scan {
+      border: 1.5px solid var(--navy); background: #eef4fa; color: var(--navy);
+      border-radius: 14px; padding: 12px 14px; font-weight: 700; cursor: pointer;
+      white-space: nowrap;
+    }
+    .divider {
+      margin: 16px 0 8px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-align: center;
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .qty-box {
+      display: grid; grid-template-columns: 76px 1fr 76px;
+      align-items: center; gap: 10px; margin: 18px 0; text-align: center;
+    }
+    .qty-btn {
+      border: 1.5px solid var(--border); background: #fff; color: var(--text);
+      border-radius: 14px; padding: 12px; font-size: 1.15rem; font-weight: 700; cursor: pointer;
+    }
+    .qty-val { font-size: 1.5rem; font-weight: 800; }
+    .btn-in {
+      width: 100%;
+      border: none; border-radius: 16px; padding: 16px 14px;
+      color: #fff; font-weight: 800; font-size: 1.05rem; cursor: pointer;
+      background: var(--green);
+    }
+    .status {
+      margin-top: 14px; padding: 14px; border-radius: 14px;
+      background: #eef6f4; border: 1px solid #b9ddd5; font-size: 0.95rem;
+    }
+    .status strong { font-size: 1.15rem; color: var(--navy); }
+    #reader { width: 100%; border-radius: 14px; overflow: hidden; margin-top: 10px; }
+    .hidden { display: none; }
+    .small { font-size: 0.82rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo-x">X</div>
+    <h1>Industrias Xavi S.A.</h1>
+  </header>
+
+  <main class="wrap">
+    <section class="card">
+      <!-- 1. Escanear QR físico o escribir SKU directo -->
+      <label for="skuInput">Escanear QR o ingresar código SKU</label>
+      <div class="sku-row">
+        <input id="skuInput" maxlength="5" placeholder="Ej. TL01M" style="text-transform:uppercase" />
+        <button class="btn-scan" id="btnScan" type="button">Escanear QR</button>
+      </div>
+      <div id="reader" class="hidden"></div>
+
+      <!-- 2. O elegir por Tipo, Nombre, Talla y Color -->
+      <div class="divider">O seleccionar prenda</div>
+
+      <label for="selCategoria">Tipo de prenda</label>
+      <select id="selCategoria"></select>
+
+      <label for="selModelo">Nombre de prenda</label>
+      <select id="selModelo"></select>
+
+      <div class="grid-2">
+        <div>
+          <label for="selTalla">Talla</label>
+          <select id="selTalla">
+            <option value="S">S</option>
+            <option value="M" selected>M</option>
+            <option value="L">L</option>
+            <option value="XL">XL</option>
+          </select>
+        </div>
+        <div>
+          <label for="selColor">Color</label>
+          <select id="selColor"></select>
+        </div>
+      </div>
+
+      <!-- Cantidad -->
+      <div class="qty-box">
+        <button class="qty-btn" id="btnMinus" type="button">-1</button>
+        <div class="qty-val" id="qtyDisplay">1</div>
+        <button class="qty-btn" id="btnPlus" type="button">+1</button>
+      </div>
+
+      <!-- Solo entrada de inventario -->
+      <button class="btn-in" id="btnEntrada" type="button">
+        + ENTRADA<br><span style="font-weight:500;font-size:0.85rem">(Inventario)</span>
+      </button>
+
+      <!-- Respuesta con cantidad disponible -->
+      <div class="status" id="statusBox">
+        Listo para ingresar inventario. <span class="small" id="syncInfo">Cargando catálogo...</span>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // Pega aquí tu URL /exec de Google Apps Script
+    const API_URL = "PEGA_AQUI_TU_URL_EXEC";
+
+    let catalogo = { modelos: [], colores: [], stock: [] };
+    let cantidad = 1;
+    let scanner = null;
+    let usandoSelector = false;
+
+    const $ = (id) => document.getElementById(id);
+
+    function setQty(v) {
+      cantidad = Math.max(1, Number(v) || 1);
+      $("qtyDisplay").textContent = cantidad;
+    }
+
+    $("btnMinus").onclick = () => setQty(cantidad - 1);
+    $("btnPlus").onclick  = () => setQty(cantidad + 1);
+
+    async function cargarCatalogo() {
+      if (!API_URL.startsWith("http")) {
+        $("syncInfo").textContent = "Configura API_URL antes de probar.";
+        return;
+      }
+      try {
+        const res = await fetch(API_URL);
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || "Error al leer");
+        catalogo = {
+          modelos: data.modelos || [],
+          colores: data.colores || [],
+          stock: data.stock || []
+        };
+        poblarSelectores();
+        $("syncInfo").textContent = "Catálogo sincronizado.";
+      } catch (e) {
+        $("syncInfo").textContent = "No se pudo cargar catálogo: " + e.message;
+      }
+    }
+
+    function poblarSelectores() {
+      const cats = [...new Set(catalogo.modelos.map(m => m.Categoria).filter(Boolean))];
+      $("selCategoria").innerHTML = cats.map(c => `<option value="${c}">${c}</option>`).join("");
+      poblarModelos();
+
+      $("selColor").innerHTML = catalogo.colores.map(c => {
+        const cod = String(c.Codigo_Corto ?? c.Codigo ?? "").padStart(2, "0");
+        const nom = c.Color ?? c.Nombre ?? cod;
+        return `<option value="${cod}">${cod} — ${nom}</option>`;
+      }).join("");
+    }
+
+    function poblarModelos() {
+      const cat = $("selCategoria").value;
+      const filtrados = catalogo.modelos.filter(m => m.Categoria === cat);
+      $("selModelo").innerHTML = filtrados.map(m => {
+        const cod = String(m.Codigo_Corto || "").toUpperCase();
+        return `<option value="${cod}">${cod} — ${m.Modelo}</option>`;
+      }).join("");
+    }
+
+    function skuDesdeSelector() {
+      const mod = ($("selModelo").value || "").toUpperCase();
+      const col = ($("selColor").value || "").toUpperCase();
+      const tal = ($("selTalla").value || "M").toUpperCase();
+      return (mod + col + tal).slice(0, 5);
+    }
+
+    function sincronizarDesdeSelector() {
+      usandoSelector = true;
+      const sku = skuDesdeSelector();
+      $("skuInput").value = sku;
+      mostrarStockLocal(sku);
+    }
+
+    $("selCategoria").onchange = () => { poblarModelos(); sincronizarDesdeSelector(); };
+    $("selModelo").onchange = sincronizarDesdeSelector;
+    $("selTalla").onchange = sincronizarDesdeSelector;
+    $("selColor").onchange = sincronizarDesdeSelector;
+
+    $("skuInput").oninput = () => {
+      usandoSelector = false;
+      const sku = $("skuInput").value.trim().toUpperCase();
+      if (sku.length === 5) mostrarStockLocal(sku);
+    };
+
+    $("btnScan").onclick = async () => {
+      const readerEl = $("reader");
+      readerEl.classList.toggle("hidden");
+      if (readerEl.classList.contains("hidden")) {
+        if (scanner) { await scanner.stop().catch(() => {}); }
+        return;
+      }
+      if (!window.Html5Qrcode) return;
+      scanner = new Html5Qrcode("reader");
+      try {
+        await scanner.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: 200 },
+          async (decodedText) => {
+            usandoSelector = false;
+            const sku = String(decodedText).trim().toUpperCase().slice(0, 5);
+            $("skuInput").value = sku;
+            readerEl.classList.add("hidden");
+            await scanner.stop().catch(() => {});
+            mostrarStockLocal(sku);
+          }
+        );
+      } catch (e) {
+        $("statusBox").innerHTML = "Cámara no disponible: " + e.message;
+      }
+    };
+
+    function mostrarStockLocal(sku) {
+      const found = catalogo.stock.find(r => String(r.SKU || "").toUpperCase() === sku);
+      if (found) {
+        const disp = found.Stock_Actual ?? found.Disponible ?? "—";
+        $("statusBox").innerHTML = `SKU <strong>${sku}</strong> · Disponible actual: <strong>${disp}</strong>`;
+      }
+    }
+
+    async function registrarEntrada() {
+      const escrito = $("skuInput").value.trim().toUpperCase();
+      const sku = escrito.length === 5 ? escrito : (usandoSelector ? skuDesdeSelector() : "");
+
+      if (sku.length !== 5) {
+        $("statusBox").innerHTML = "Escanea un QR, escribe el SKU de 5 caracteres o elige la prenda.";
+        return;
+      }
+      if (!API_URL.startsWith("http")) {
+        $("statusBox").innerHTML = "Falta configurar API_URL en el código.";
+        return;
+      }
+
+      $("statusBox").innerHTML = `Registrando entrada (+${cantidad}) para <strong>${sku}</strong>...`;
+      try {
+        const res = await fetch(API_URL, {
+          method: "POST",
+          body: JSON.stringify({ sku, tipo: "ENTRADA_PROD", cantidad, nota: "INVENTARIO_WEB" })
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || "Error al guardar");
+
+        const disponible = data.stockActual ?? "—";
+        $("statusBox").innerHTML = `
+          ✅ Entrada registrada (+${cantidad}) · SKU <strong>${data.sku}</strong><br>
+          Cantidad disponible: <strong>${disponible}</strong>
+        `;
+        await cargarCatalogo();
+      } catch (e) {
+        $("statusBox").innerHTML = "❌ Error: " + e.message;
+      }
+    }
+
+    $("btnEntrada").onclick = registrarEntrada;
+
+    cargarCatalogo();
+  </script>
+</body>
+</html>
