@@ -102,19 +102,16 @@
 
   <main class="wrap">
     <section class="card">
-      <!-- 1. Escanear QR físico o escribir SKU directo -->
-      <label for="skuInput">Escanear QR o ingresar código SKU</label>
+      <!-- 1. Escanear código físico o escribir SKU directo -->
+      <label for="skuInput">Escanear código o ingresar código SKU</label>
       <div class="sku-row">
         <input id="skuInput" maxlength="5" placeholder="Ej. TL01M" style="text-transform:uppercase" />
-        <button class="btn-scan" id="btnScan" type="button">Escanear QR</button>
+        <button class="btn-scan" id="btnScan" type="button">Escanear código</button>
       </div>
       <div id="reader" class="hidden"></div>
 
-      <!-- 2. O elegir por Tipo, Nombre, Talla y Color -->
-      <div class="divider">O seleccionar prenda</div>
-
-      <label for="selCategoria">Tipo de prenda</label>
-      <select id="selCategoria"></select>
+      <!-- 2. Desplegable por nombre de prenda, talla y color (nombre visible, código interno) -->
+      <div class="divider">O ingresar por nombre de prenda</div>
 
       <label for="selModelo">Nombre de prenda</label>
       <select id="selModelo"></select>
@@ -155,8 +152,7 @@
   </main>
 
   <script>
-    // Pega aquí tu URL /exec de Google Apps Script
-    const API_URL = "https://script.googleusercontent.com/macros/echo?user_content_key=AYwcFuqVxs0bAoouuU647J_IDIs3SGyrvxngvMkP5DzpWlBq-lu0H8_DzJzVAsG8lvl1ntpdCFF34CSeO2FyaF6mkNoPJeP5zaAdLirJjtX2dFw6K1jm2LxLftTGYSuxZnJPNL7VfQQ_Ar7AnXRQVw3zWAWnqJnynL1YZpbpXOE_-60Uoo1weEnn9P4ytd_l4h_DVZ-bcOLfhbMMI2XwKkPpTczbaSrBb5iMZJV_DG6oowypYtD8Hxk_566K8bYU1dxM6Kdw_fjJKnxvjfmWVKjklLCrN0JmcQ&lib=MAn1iy3dgAehSSHLqGFMdPDtxprFv1kLI";
+    const API_URL = "https://script.google.com/macros/s/AKfycbwGB70E4IUkY3-xtyYIuvlnuN3U0xh4_oNsfpjgc5Ytuu__S95fTqLBevVApAa476oW/exec";
 
     let catalogo = { modelos: [], colores: [], stock: [] };
     let cantidad = 1;
@@ -195,24 +191,23 @@
     }
 
     function poblarSelectores() {
-      const cats = [...new Set(catalogo.modelos.map(m => m.Categoria).filter(Boolean))];
-      $("selCategoria").innerHTML = cats.map(c => `<option value="${c}">${c}</option>`).join("");
-      poblarModelos();
+      // Solo nombre de prenda en el desplegable; el código interno va en value
+      $("selModelo").innerHTML = catalogo.modelos
+        .filter(m => m.Modelo)
+        .map(m => {
+          const cod = String(m.Codigo_Corto || "").trim().toUpperCase();
+          const nombre = String(m.Modelo).trim();
+          return `<option value="${cod}">${nombre}</option>`;
+        }).join("");
 
-      $("selColor").innerHTML = catalogo.colores.map(c => {
-        const cod = String(c.Codigo_Corto ?? c.Codigo ?? "").padStart(2, "0");
-        const nom = c.Color ?? c.Nombre ?? cod;
-        return `<option value="${cod}">${cod} — ${nom}</option>`;
-      }).join("");
-    }
-
-    function poblarModelos() {
-      const cat = $("selCategoria").value;
-      const filtrados = catalogo.modelos.filter(m => m.Categoria === cat);
-      $("selModelo").innerHTML = filtrados.map(m => {
-        const cod = String(m.Codigo_Corto || "").toUpperCase();
-        return `<option value="${cod}">${cod} — ${m.Modelo}</option>`;
-      }).join("");
+      // Solo nombre de color en el desplegable; el código numérico/corto va en value
+      $("selColor").innerHTML = catalogo.colores
+        .map(c => {
+          const rawCod = String(c.Codigo_Corto ?? c.Codigo ?? "").trim();
+          const cod = rawCod.padStart(2, "0");
+          const nombre = String(c.Color ?? c.Nombre ?? cod).trim();
+          return `<option value="${cod}">${nombre}</option>`;
+        }).join("");
     }
 
     function skuDesdeSelector() {
@@ -229,7 +224,6 @@
       mostrarStockLocal(sku);
     }
 
-    $("selCategoria").onchange = () => { poblarModelos(); sincronizarDesdeSelector(); };
     $("selModelo").onchange = sincronizarDesdeSelector;
     $("selTalla").onchange = sincronizarDesdeSelector;
     $("selColor").onchange = sincronizarDesdeSelector;
@@ -248,11 +242,19 @@
         return;
       }
       if (!window.Html5Qrcode) return;
-      scanner = new Html5Qrcode("reader");
+      const formatsToSupport = window.Html5QrcodeSupportedFormats ? [
+        Html5QrcodeSupportedFormats.QR_CODE,
+        Html5QrcodeSupportedFormats.CODE_128,
+        Html5QrcodeSupportedFormats.CODE_39,
+        Html5QrcodeSupportedFormats.EAN_13,
+        Html5QrcodeSupportedFormats.EAN_8
+      ] : undefined;
+
+      scanner = new Html5Qrcode("reader", formatsToSupport ? { formatsToSupport, verbose: false } : undefined);
       try {
         await scanner.start(
           { facingMode: "environment" },
-          { fps: 10, qrbox: 200 },
+          { fps: 10, qrbox: { width: 260, height: 140 } },
           async (decodedText) => {
             usandoSelector = false;
             const sku = String(decodedText).trim().toUpperCase().slice(0, 5);
@@ -280,7 +282,7 @@
       const sku = escrito.length === 5 ? escrito : (usandoSelector ? skuDesdeSelector() : "");
 
       if (sku.length !== 5) {
-        $("statusBox").innerHTML = "Escanea un QR, escribe el SKU de 5 caracteres o elige la prenda.";
+        $("statusBox").innerHTML = "Escanea un código, escribe el SKU de 5 caracteres o elige la prenda.";
         return;
       }
       if (!API_URL.startsWith("http")) {
